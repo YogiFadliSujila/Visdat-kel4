@@ -3,10 +3,12 @@ import pandas as pd
 import streamlit as st
 from sqlalchemy import create_engine, text
 
+from db_url import normalize_db_url
+
 def _get_db_url() -> str:
     if "SUPABASE_DB_URL" in st.secrets:
-        return st.secrets["SUPABASE_DB_URL"]
-    return os.environ.get("SUPABASE_DB_URL", "")
+        return normalize_db_url(st.secrets["SUPABASE_DB_URL"])
+    return normalize_db_url(os.environ.get("SUPABASE_DB_URL", ""))
 
 @st.cache_resource
 def get_engine():
