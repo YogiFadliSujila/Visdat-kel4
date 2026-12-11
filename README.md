@@ -19,9 +19,9 @@
 
 <ul>
   <li><b>5 Filter Interaktif:</b> Tahun (<code>order_year</code> berupa angka tahun saja), <code>Region</code>, <code>State</code>, <code>City</code>, dan <code>Category</code>.</li>
-  <li><b>Hero &amp; Ringkasan Eksekutif:</b> header bernuansa <i>blueprint</i>, 4 KPI adaptif, dan tiga temuan utama yang dihitung ulang mengikuti filter.</li>
+  <li><b>Hero &amp; Ringkasan Eksekutif:</b> masthead bergaya majalah dengan byline data, 4 KPI adaptif, dan tiga temuan utama yang dihitung ulang mengikuti filter.</li>
   <li><b>6 Visualisasi Insight-Driven:</b> combo volume + <i>lead time</i>, <i>choropleth</i> AS, heatmap kategori × moda, box plot, treemap region → state, dan scatter sales–profit berwarna diskon. Setiap grafik memiliki judul berbasis temuan dan ringkasan interpretasi.</li>
-  <li><b>Tema “Operations Atelier”:</b> palet gelap <i>slate</i> (<code>#070C16</code> / <code>#0E1626</code>) dengan aksen amber (<code>#F5B942</code>) dan cyan (<code>#4CC9F0</code>), tipografi Space Grotesk + Plus Jakarta Sans, serta kartu ber-border tipis.</li>
+  <li><b>Tema “Editorial Light”:</b> permukaan kertas (<code>#F7F5F0</code>), tinta (<code>#141414</code>), aksen oranye (<code>#E4572E</code>) dan teal (<code>#0F766E</code>), tipografi Newsreader + Inter, serta kartu putih ber-border tipis.</li>
   <li><b>Animasi Halus Tanpa JavaScript:</b> reveal saat scroll, transisi hover, dan animasi masuk hero/KPI memakai CSS scroll-driven animation. Otomatis dinonaktifkan saat <code>prefers-reduced-motion</code> aktif.</li>
 </ul>
 

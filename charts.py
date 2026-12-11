@@ -42,11 +42,10 @@ STATE_ABBREV = {
     "West Virginia": "WV", "Wisconsin": "WI", "Wyoming": "WY",
 }
 
-_DIVERGING_LINE = "rgba(251, 113, 133, 0.65)"
-_AMBER = THEME_PALETTE["amber"]
-_CYAN = THEME_PALETTE["cyan"]
+_DIVERGING_LINE = "rgba(180, 35, 24, 0.70)"
+_ORANGE = THEME_PALETTE["orange"]
 _MUTED = THEME_PALETTE["text_muted"]
-_FAINT = THEME_PALETTE["text_faint"]
+_SOFT = THEME_PALETTE["text_soft"]
 
 
 @dataclass
@@ -66,6 +65,12 @@ def _style_axes_for_money(fig: go.Figure) -> go.Figure:
     fig.update_xaxes(tickprefix="$", tickformat=",.0f")
     fig.update_yaxes(tickprefix="$", tickformat=",.0f")
     return fig
+
+
+def _rgba(hex_color: str, alpha: float) -> str:
+    value = hex_color.lstrip("#")
+    red, green, blue = (int(value[index:index + 2], 16) for index in (0, 2, 4))
+    return f"rgba({red}, {green}, {blue}, {alpha})"
 
 
 def build_trend(df: pd.DataFrame) -> ChartSpec:
@@ -107,8 +112,8 @@ def build_trend(df: pd.DataFrame) -> ChartSpec:
             y=yearly["volume"],
             name="Volume kiriman",
             marker=dict(
-                color="rgba(76, 201, 240, 0.16)",
-                line=dict(color="rgba(76, 201, 240, 0.45)", width=1),
+                color="rgba(15, 118, 110, 0.14)",
+                line=dict(color="rgba(15, 118, 110, 0.40)", width=1),
             ),
             hovertemplate="<b>%{x}</b><br>%{y:,} kiriman<extra></extra>",
             yaxis="y2",
@@ -120,11 +125,11 @@ def build_trend(df: pd.DataFrame) -> ChartSpec:
             y=yearly["lead"],
             name="Rata-rata lead time",
             mode="lines+markers",
-            line=dict(color=_AMBER, width=3, shape="spline", smoothing=0.65),
+            line=dict(color=_ORANGE, width=3, shape="spline", smoothing=0.65),
             marker=dict(
                 size=8,
-                color=_AMBER,
-                line=dict(color=THEME_PALETTE["bg_card_alt"], width=2),
+                color=_ORANGE,
+                line=dict(color="#FFFFFF", width=2),
             ),
             hovertemplate="<b>%{x}</b><br>%{y:.2f} hari<extra></extra>",
         )
@@ -150,7 +155,7 @@ def build_trend(df: pd.DataFrame) -> ChartSpec:
             zeroline=False,
             rangemode="tozero",
             automargin=True,
-            tickfont=dict(size=10.5, color=_FAINT),
+            tickfont=dict(size=10.5, color=_SOFT),
         ),
     )
 
@@ -323,7 +328,9 @@ def build_heatmap(df: pd.DataFrame) -> ChartSpec:
     fig.update_traces(
         text=text_values,
         texttemplate="%{text}",
-        textfont=dict(size=11.5, color="#F4F7FB"),
+        textfont=dict(size=11.5, color=THEME_PALETTE["text_primary"]),
+        xgap=3,
+        ygap=3,
     )
     style_plotly_fig(fig, height=420, margin=dict(l=6, r=6, t=26, b=6))
     fig.update_xaxes(side="top", tickangle=0)
@@ -376,11 +383,14 @@ def build_box(df: pd.DataFrame) -> ChartSpec:
         category_orders={"ship_mode": modes},
         color_discrete_sequence=THEME_PALETTE["discrete_colors"],
     )
-    fig.update_traces(
-        width=0.52,
-        marker=dict(size=4, opacity=0.5),
-        line=dict(width=2),
-    )
+    for index, trace in enumerate(fig.data):
+        base = THEME_PALETTE["discrete_colors"][index % len(THEME_PALETTE["discrete_colors"])]
+        trace.update(
+            width=0.52,
+            fillcolor=_rgba(base, 0.14),
+            line=dict(color=base, width=2),
+            marker=dict(color=base, size=4, opacity=0.55),
+        )
     style_plotly_fig(
         fig,
         height=400,
@@ -393,7 +403,7 @@ def build_box(df: pd.DataFrame) -> ChartSpec:
         y=float(df["lead_time_days"].mean()),
         line_width=1,
         line_dash="dot",
-        line_color="rgba(147, 164, 191, 0.35)",
+        line_color="rgba(20, 20, 20, 0.28)",
     )
 
     return ChartSpec(
@@ -442,10 +452,10 @@ def build_treemap(df: pd.DataFrame) -> ChartSpec:
         color_continuous_scale=THEME_PALETTE["treemap_scale"],
     )
     fig.update_traces(
-        marker=dict(line=dict(width=1, color=THEME_PALETTE["bg_card_alt"])),
-        textfont=dict(size=11, color="#E8EDF6"),
+        marker=dict(line=dict(width=1, color="#FFFFFF")),
+        textfont=dict(size=11, color=THEME_PALETTE["text_primary"]),
         textinfo="label",
-        root_color=THEME_PALETTE["bg_card_alt"],
+        root_color=THEME_PALETTE["bg_main"],
     )
     style_plotly_fig(
         fig,
@@ -509,7 +519,7 @@ def build_scatter(df: pd.DataFrame) -> ChartSpec:
         color_continuous_scale=THEME_PALETTE["discount_scale"],
         range_color=(0, 0.8),
         size_max=13,
-        opacity=0.72,
+        opacity=0.58,
         render_mode="webgl",
     )
     fig.update_traces(marker=dict(line=dict(width=0)))

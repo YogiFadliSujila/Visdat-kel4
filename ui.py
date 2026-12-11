@@ -56,10 +56,10 @@ def render_hero(
                 &mdash; dalam satu alur baca.
             </p>
             <div class="hero-meta">
-                <span class="chip"><b>{fmt_int(total_rows)}</b> kiriman</span>
-                <span class="chip"><b>{year_min}&ndash;{year_max}</b> periode</span>
-                <span class="chip"><b>{n_regions}</b> region</span>
-                <span class="chip"><b>{n_categories}</b> kategori</span>
+                <span class="meta-item"><b>{fmt_int(total_rows)}</b> kiriman</span>
+                <span class="meta-item"><b>{year_min}&ndash;{year_max}</b> periode</span>
+                <span class="meta-item"><b>{n_regions}</b> region</span>
+                <span class="meta-item"><b>{n_categories}</b> kategori</span>
             </div>
         </section>
         """,

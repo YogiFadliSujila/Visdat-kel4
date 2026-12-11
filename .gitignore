@@ -8,6 +8,8 @@ __pycache__/
 
 # Streamlit secrets (jangan pernah di-commit)
 .streamlit/secrets.toml
+.streamlit.zip
+.streamlit/*.zip
 
 # Environment variables
 .env
