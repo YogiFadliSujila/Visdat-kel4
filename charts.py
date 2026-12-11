@@ -324,7 +324,7 @@ def build_heatmap(df: pd.DataFrame) -> ChartSpec:
     fig.update_traces(
         text=text_values,
         texttemplate="%{text}",
-        textfont=dict(size=12, color="#FFFFFF"),
+        textfont=dict(size=12, color="#1E1E1E"),
     )
     style_plotly_fig(fig, height=420, margin=dict(l=6, r=6, t=26, b=6))
     fig.update_xaxes(side="top", tickangle=0)
@@ -554,95 +554,3 @@ def build_scatter(df: pd.DataFrame) -> ChartSpec:
         meta=f"{fmt_int(len(df))} transaksi · {fmt_pct(loss_pct, 1)} rugi",
         insight=insight,
     )
-
-
-WEEKDAYS_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
-WEEKDAYS_FULL = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
-
-
-def build_weekday_balance(df: pd.DataFrame, period: str) -> go.Figure:
-    """Bar untung (positif) dan rugi (negatif) per hari pemesanan, gaya 'balance overview'.
-
-    Hanya hari dengan profit bersih tertinggi yang diwarnai; hari lain abu-abu,
-    dan tooltip hari tersebut dipasang sebagai anotasi.
-    """
-    work = df.assign(dow=(df["order_date"].dt.dayofweek + 1) % 7)  # 0 = Minggu
-    gain = work[work["profit"] > 0].groupby("dow")["profit"].sum().reindex(range(7), fill_value=0) / 1000
-    loss = work[work["profit"] < 0].groupby("dow")["profit"].sum().reindex(range(7), fill_value=0) / 1000
-    net = gain + loss
-    shipments = work.groupby("dow")["row_id"].count().reindex(range(7), fill_value=0)
-    focus = int(net.idxmax())
-
-    gray = THEME_PALETTE["gray_bar"]
-    hatch = dict(
-        shape=["/" if d == focus else "" for d in range(7)],
-        fgcolor="rgba(255,255,255,0.55)",
-        size=8,
-        solidity=0.3,
-    )
-    gain_colors = [THEME_PALETTE["lime"] if d == focus else gray for d in range(7)]
-    loss_colors = [THEME_PALETTE["orange"] if d == focus else gray for d in range(7)]
-    custom = [[WEEKDAYS_FULL[d], shipments[d], net[d]] for d in range(7)]
-
-    fig = go.Figure()
-    fig.add_trace(
-        go.Bar(
-            x=WEEKDAYS_ID,
-            y=gain.values,
-            name="Untung",
-            marker=dict(color=gain_colors, pattern=hatch,
-                        cornerradius=6, line=dict(width=0)),
-            customdata=custom,
-            hovertemplate="<b>%{customdata[0]}</b><br>Untung $%{y:,.1f} rb<br>"
-                          "%{customdata[1]:,} kiriman<extra></extra>",
-        )
-    )
-    fig.add_trace(
-        go.Bar(
-            x=WEEKDAYS_ID,
-            y=loss.values,
-            name="Rugi",
-            marker=dict(color=loss_colors, pattern=hatch,
-                        cornerradius=6, line=dict(width=0)),
-            customdata=custom,
-            hovertemplate="<b>%{customdata[0]}</b><br>Rugi $%{y:,.1f} rb<extra></extra>",
-        )
-    )
-    # Topi kuning tipis = profit bersih, meniru seri ketiga pada referensi.
-    fig.add_trace(
-        go.Bar(
-            x=WEEKDAYS_ID,
-            y=[max(net.max(), 1) * 0.07 if d == focus else 0 for d in range(7)],
-            base=gain.values,
-            name="Profit bersih",
-            marker=dict(color=THEME_PALETTE["yellow"], cornerradius=6, line=dict(width=0)),
-            hoverinfo="skip",
-        )
-    )
-    style_plotly_fig(fig, height=360, showlegend=False, hovermode="closest", margin=dict(l=4, r=4, t=8, b=4))
-    fig.update_layout(barmode="relative", bargap=0.32)
-    fig.update_yaxes(ticksuffix=" rb", zeroline=True, zerolinecolor=THEME_PALETTE["border_strong"], zerolinewidth=1)
-
-    fmt = lambda v: f"${abs(v):,.1f} rb".replace(",", "#").replace(".", ",").replace("#", ".")
-    fig.add_annotation(
-        x=WEEKDAYS_ID[focus],
-        y=float(gain[focus]),
-        xshift=58 if focus < 5 else -58,
-        yshift=26,
-        xanchor="left" if focus < 5 else "right",
-        yanchor="bottom",
-        showarrow=False,
-        align="left",
-        bgcolor="#FFFFFF",
-        bordercolor="#ECECEC",
-        borderwidth=1,
-        borderpad=8,
-        font=dict(size=11, color=THEME_PALETTE["text_primary"]),
-        text=(
-            f"<span style='color:#9A9A9A'>{WEEKDAYS_FULL[focus]}, {period}</span><br>"
-            f"<span style='color:#F2E64C'>●</span> Bersih&nbsp;&nbsp;<b>{fmt(net[focus])}</b><br>"
-            f"<span style='color:#8BC34A'>●</span> Untung&nbsp;&nbsp;<b>{fmt(gain[focus])}</b><br>"
-            f"<span style='color:#F9A85B'>●</span> Rugi&nbsp;&nbsp;&nbsp;&nbsp;<b>{fmt(loss[focus])}</b>"
-        ),
-    )
-    return fig
