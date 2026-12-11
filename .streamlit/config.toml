@@ -22,5 +22,7 @@ chartSequentialColors = [
 
 [server]
 runOnSave = true
-headless = false
+# Harus true di Streamlit Community Cloud. Jika false, environment baru akan
+# berhenti di prompt email "Welcome to Streamlit" dan health check gagal.
+headless = true
 port = 8501

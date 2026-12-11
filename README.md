@@ -68,6 +68,8 @@
     Buka <code>http://localhost:8501</code>. <code>runOnSave</code> sudah aktif, jadi perubahan pada
     <code>theme.py</code>, <code>ui.py</code>, <code>charts.py</code>, atau <code>app.py</code>
     langsung ter-reload saat disimpan. Perubahan <code>.streamlit/config.toml</code> butuh restart.
+    Server berjalan dengan <code>headless = true</code> agar kompatibel dengan Streamlit Cloud,
+    jadi buka URL tersebut secara manual.
   </li>
 </ol>
 
