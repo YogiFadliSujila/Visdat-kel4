@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+from plotly.colors import make_colorscale, sample_colorscale
 
 from formatting import (
     fmt_dec,
@@ -21,7 +22,7 @@ from formatting import (
     fmt_signed_pct,
     fmt_usd_compact,
 )
-from theme import THEME_PALETTE, style_colorbar, style_plotly_fig
+from theme import MODE_COLORS, THEME_PALETTE, style_colorbar, style_plotly_fig
 
 SHIP_MODES = ["Same Day", "First Class", "Second Class", "Standard Class"]
 CATEGORIES = ["Furniture", "Office Supplies", "Technology"]
@@ -42,9 +43,8 @@ STATE_ABBREV = {
     "West Virginia": "WV", "Wisconsin": "WI", "Wyoming": "WY",
 }
 
-_DIVERGING_LINE = "rgba(251, 113, 133, 0.65)"
-_AMBER = THEME_PALETTE["amber"]
-_CYAN = THEME_PALETTE["cyan"]
+_DIVERGING_LINE = "rgba(240, 127, 46, 0.75)"
+_LINE = THEME_PALETTE["trend_line"]
 _MUTED = THEME_PALETTE["text_muted"]
 _FAINT = THEME_PALETTE["text_faint"]
 
@@ -107,8 +107,9 @@ def build_trend(df: pd.DataFrame) -> ChartSpec:
             y=yearly["volume"],
             name="Volume kiriman",
             marker=dict(
-                color="rgba(76, 201, 240, 0.16)",
-                line=dict(color="rgba(76, 201, 240, 0.45)", width=1),
+                color=THEME_PALETTE["trend_bar"],
+                line=dict(color=THEME_PALETTE["trend_bar_line"], width=0),
+                cornerradius=6,
             ),
             hovertemplate="<b>%{x}</b><br>%{y:,} kiriman<extra></extra>",
             yaxis="y2",
@@ -120,11 +121,11 @@ def build_trend(df: pd.DataFrame) -> ChartSpec:
             y=yearly["lead"],
             name="Rata-rata lead time",
             mode="lines+markers",
-            line=dict(color=_AMBER, width=3, shape="spline", smoothing=0.65),
+            line=dict(color=_LINE, width=3, shape="spline", smoothing=0.65),
             marker=dict(
                 size=8,
-                color=_AMBER,
-                line=dict(color=THEME_PALETTE["bg_card_alt"], width=2),
+                color=_LINE,
+                line=dict(color="#FFFFFF", width=2),
             ),
             hovertemplate="<b>%{x}</b><br>%{y:.2f} hari<extra></extra>",
         )
@@ -323,7 +324,7 @@ def build_heatmap(df: pd.DataFrame) -> ChartSpec:
     fig.update_traces(
         text=text_values,
         texttemplate="%{text}",
-        textfont=dict(size=11.5, color="#F4F7FB"),
+        textfont=dict(size=12, color="#FFFFFF"),
     )
     style_plotly_fig(fig, height=420, margin=dict(l=6, r=6, t=26, b=6))
     fig.update_xaxes(side="top", tickangle=0)
@@ -374,7 +375,7 @@ def build_box(df: pd.DataFrame) -> ChartSpec:
         color="ship_mode",
         points="outliers",
         category_orders={"ship_mode": modes},
-        color_discrete_sequence=THEME_PALETTE["discrete_colors"],
+        color_discrete_map=MODE_COLORS,
     )
     fig.update_traces(
         width=0.52,
@@ -393,7 +394,7 @@ def build_box(df: pd.DataFrame) -> ChartSpec:
         y=float(df["lead_time_days"].mean()),
         line_width=1,
         line_dash="dot",
-        line_color="rgba(147, 164, 191, 0.35)",
+        line_color="rgba(23, 23, 28, 0.25)",
     )
 
     return ChartSpec(
@@ -433,19 +434,36 @@ def build_treemap(df: pd.DataFrame) -> ChartSpec:
         )
 
     leaf_count = int(df.groupby(["region", "state"], observed=True).ngroups)
+    scale = THEME_PALETTE["treemap_scale"]
     fig = px.treemap(
         df,
-        path=["region", "state"],
+        path=[px.Constant("Semua region"), "region", "state"],
         values="sales",
         color="lead_time_days",
         hover_data={"sales": ":,.0f", "lead_time_days": ":.2f"},
-        color_continuous_scale=THEME_PALETTE["treemap_scale"],
+        color_continuous_scale=scale,
     )
+    # Akar implisit Plotly selalu digambar abu-abu gelap dan mengabaikan
+    # root_color, jadi akar dibuat eksplisit lalu warna tiap simpul dihitung
+    # manual agar akar bisa putih. Skala warna tetap dipetakan ke colorbar.
+    trace = fig.data[0]
+    values = [float(v) for v in trace.marker.colors]
+    lo, hi = min(values), max(values)
+    colorscale = make_colorscale(scale)
+    trace.marker.colors = [
+        "#FFFFFF" if parent == "" else sample_colorscale(
+            colorscale, [(value - lo) / (hi - lo) if hi > lo else 0.5]
+        )[0]
+        for value, parent in zip(values, trace.parents)
+    ]
+    fig.update_coloraxes(cmin=lo, cmax=hi)
     fig.update_traces(
-        marker=dict(line=dict(width=1, color=THEME_PALETTE["bg_card_alt"])),
-        textfont=dict(size=11, color="#E8EDF6"),
+        marker=dict(line=dict(width=2, color="#FFFFFF"), cornerradius=8),
+        textfont=dict(
+            size=12,
+            color=[THEME_PALETTE["text_muted"] if parent == "" else "#2A2A2A" for parent in trace.parents],
+        ),
         textinfo="label",
-        root_color=THEME_PALETTE["bg_card_alt"],
     )
     style_plotly_fig(
         fig,
@@ -536,3 +554,95 @@ def build_scatter(df: pd.DataFrame) -> ChartSpec:
         meta=f"{fmt_int(len(df))} transaksi · {fmt_pct(loss_pct, 1)} rugi",
         insight=insight,
     )
+
+
+WEEKDAYS_ID = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"]
+WEEKDAYS_FULL = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"]
+
+
+def build_weekday_balance(df: pd.DataFrame, period: str) -> go.Figure:
+    """Bar untung (positif) dan rugi (negatif) per hari pemesanan, gaya 'balance overview'.
+
+    Hanya hari dengan profit bersih tertinggi yang diwarnai; hari lain abu-abu,
+    dan tooltip hari tersebut dipasang sebagai anotasi.
+    """
+    work = df.assign(dow=(df["order_date"].dt.dayofweek + 1) % 7)  # 0 = Minggu
+    gain = work[work["profit"] > 0].groupby("dow")["profit"].sum().reindex(range(7), fill_value=0) / 1000
+    loss = work[work["profit"] < 0].groupby("dow")["profit"].sum().reindex(range(7), fill_value=0) / 1000
+    net = gain + loss
+    shipments = work.groupby("dow")["row_id"].count().reindex(range(7), fill_value=0)
+    focus = int(net.idxmax())
+
+    gray = THEME_PALETTE["gray_bar"]
+    hatch = dict(
+        shape=["/" if d == focus else "" for d in range(7)],
+        fgcolor="rgba(255,255,255,0.55)",
+        size=8,
+        solidity=0.3,
+    )
+    gain_colors = [THEME_PALETTE["lime"] if d == focus else gray for d in range(7)]
+    loss_colors = [THEME_PALETTE["orange"] if d == focus else gray for d in range(7)]
+    custom = [[WEEKDAYS_FULL[d], shipments[d], net[d]] for d in range(7)]
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Bar(
+            x=WEEKDAYS_ID,
+            y=gain.values,
+            name="Untung",
+            marker=dict(color=gain_colors, pattern=hatch,
+                        cornerradius=6, line=dict(width=0)),
+            customdata=custom,
+            hovertemplate="<b>%{customdata[0]}</b><br>Untung $%{y:,.1f} rb<br>"
+                          "%{customdata[1]:,} kiriman<extra></extra>",
+        )
+    )
+    fig.add_trace(
+        go.Bar(
+            x=WEEKDAYS_ID,
+            y=loss.values,
+            name="Rugi",
+            marker=dict(color=loss_colors, pattern=hatch,
+                        cornerradius=6, line=dict(width=0)),
+            customdata=custom,
+            hovertemplate="<b>%{customdata[0]}</b><br>Rugi $%{y:,.1f} rb<extra></extra>",
+        )
+    )
+    # Topi kuning tipis = profit bersih, meniru seri ketiga pada referensi.
+    fig.add_trace(
+        go.Bar(
+            x=WEEKDAYS_ID,
+            y=[max(net.max(), 1) * 0.07 if d == focus else 0 for d in range(7)],
+            base=gain.values,
+            name="Profit bersih",
+            marker=dict(color=THEME_PALETTE["yellow"], cornerradius=6, line=dict(width=0)),
+            hoverinfo="skip",
+        )
+    )
+    style_plotly_fig(fig, height=360, showlegend=False, hovermode="closest", margin=dict(l=4, r=4, t=8, b=4))
+    fig.update_layout(barmode="relative", bargap=0.32)
+    fig.update_yaxes(ticksuffix=" rb", zeroline=True, zerolinecolor=THEME_PALETTE["border_strong"], zerolinewidth=1)
+
+    fmt = lambda v: f"${abs(v):,.1f} rb".replace(",", "#").replace(".", ",").replace("#", ".")
+    fig.add_annotation(
+        x=WEEKDAYS_ID[focus],
+        y=float(gain[focus]),
+        xshift=58 if focus < 5 else -58,
+        yshift=26,
+        xanchor="left" if focus < 5 else "right",
+        yanchor="bottom",
+        showarrow=False,
+        align="left",
+        bgcolor="#FFFFFF",
+        bordercolor="#ECECEC",
+        borderwidth=1,
+        borderpad=8,
+        font=dict(size=11, color=THEME_PALETTE["text_primary"]),
+        text=(
+            f"<span style='color:#9A9A9A'>{WEEKDAYS_FULL[focus]}, {period}</span><br>"
+            f"<span style='color:#F2E64C'>●</span> Bersih&nbsp;&nbsp;<b>{fmt(net[focus])}</b><br>"
+            f"<span style='color:#8BC34A'>●</span> Untung&nbsp;&nbsp;<b>{fmt(gain[focus])}</b><br>"
+            f"<span style='color:#F9A85B'>●</span> Rugi&nbsp;&nbsp;&nbsp;&nbsp;<b>{fmt(loss[focus])}</b>"
+        ),
+    )
+    return fig

@@ -1,23 +1,23 @@
 # Tema native Streamlit (v2) — sinkron dengan palet di theme.py.
+# Gaya "Ledger": bingkai putih, kartu putih di area abu-abu, aksen lime/oranye/kuning.
 # Perubahan di sini butuh restart server Streamlit agar terbaca.
 
 [theme]
-base = "dark"
-primaryColor = "#F5B942"
-backgroundColor = "#070C16"
-secondaryBackgroundColor = "#0E1626"
-textColor = "#E8EDF6"
-borderColor = "#1C2A3E"
-baseRadius = "14px"
+base = "light"
+primaryColor = "#8BC34A"
+backgroundColor = "#F3F3F3"
+secondaryBackgroundColor = "#F7F7F7"
+textColor = "#141414"
+borderColor = "#E8E8E8"
+baseRadius = "12px"
 showWidgetBorder = true
-showSidebarBorder = true
-linkColor = "#4CC9F0"
-font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-headingFont = "Space Grotesk:https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
-chartCategoricalColors = ["#F5B942", "#4CC9F0", "#A78BFA", "#34D399", "#FB7185"]
+linkColor = "#5F9E1F"
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&display=swap"
+headingFont = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&display=swap"
+chartCategoricalColors = ["#8BC34A", "#F9A85B", "#F2E64C", "#5F9E1F", "#C9C9C9"]
 chartSequentialColors = [
-    "#0B1F2F", "#102A3C", "#133B52", "#155E75", "#0E7490",
-    "#0E8FA8", "#22B8CF", "#4CC9F0", "#F5B942", "#FB7185",
+    "#F4F9E9", "#E6F2CC", "#D4EAA8", "#C0E083", "#A9D45F",
+    "#8BC34A", "#76B03A", "#5F9E1F", "#F9A85B", "#F07F2E",
 ]
 
 [server]
