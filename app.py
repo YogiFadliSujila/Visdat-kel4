@@ -25,7 +25,6 @@ from ui import (
 )
 
 st.set_page_config(
-    page_title="Superstore · Logistics Intelligence",
     page_icon="🚚",
     layout="wide",
     initial_sidebar_state="auto",
