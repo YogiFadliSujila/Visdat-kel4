@@ -1,28 +1,23 @@
-# Tema native Streamlit (v2) — sinkron dengan palet di theme.py.
-# Perubahan di sini butuh restart server Streamlit agar terbaca.
-
+# Editorial Light theme — sinkron dengan palet di theme.py.
 [theme]
-base = "dark"
-primaryColor = "#F5B942"
-backgroundColor = "#070C16"
-secondaryBackgroundColor = "#0E1626"
-textColor = "#E8EDF6"
-borderColor = "#1C2A3E"
-baseRadius = "14px"
+base = "light"
+primaryColor = "#E4572E"
+backgroundColor = "#F7F5F0"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#141414"
+borderColor = "#E2DCCF"
+baseRadius = "10px"
 showWidgetBorder = true
-showSidebarBorder = true
-linkColor = "#4CC9F0"
-font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-headingFont = "Space Grotesk:https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
-chartCategoricalColors = ["#F5B942", "#4CC9F0", "#A78BFA", "#34D399", "#FB7185"]
+linkColor = "#0F766E"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Newsreader:https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap"
+chartCategoricalColors = ["#E4572E", "#0F766E", "#B7791F", "#3F6C8E", "#7E4E65"]
 chartSequentialColors = [
-    "#0B1F2F", "#102A3C", "#133B52", "#155E75", "#0E7490",
-    "#0E8FA8", "#22B8CF", "#4CC9F0", "#F5B942", "#FB7185",
+    "#F7F2E8", "#EFE6D4", "#E8D9BE", "#E0CAA6", "#D9B483",
+    "#CE9F6D", "#C48E59", "#B87A4C", "#A8643C", "#94502D",
 ]
 
 [server]
 runOnSave = true
-# Harus true di Streamlit Community Cloud. Jika false, environment baru akan
-# berhenti di prompt email "Welcome to Streamlit" dan health check gagal.
 headless = true
 port = 8501

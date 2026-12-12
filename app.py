@@ -1,36 +1,25 @@
+import plotly.express as px
 import streamlit as st
 
-from charts import (
-    build_box,
-    build_heatmap,
-    build_map,
-    build_scatter,
-    build_trend,
-    build_treemap,
-)
 from db import load_shipments_data
-from formatting import fmt_dec, fmt_int, fmt_pct, fmt_usd, fmt_usd_compact
-from theme import PLOTLY_CONFIG, apply_custom_theme
-from ui import (
-    render_card_head,
-    render_footer,
-    render_filter_label,
-    render_hero,
-    render_insight,
-    render_kpi,
-    render_read_strip,
-    render_section_head,
-    render_sidebar_header,
-    render_sidebar_meta,
+from theme import (
+    PLOTLY_CONFIG,
+    SVG_ICONS,
+    THEME_PALETTE,
+    apply_custom_theme,
+    card_container,
+    render_card_header,
+    render_card_note,
+    render_kpi_card,
+    style_plotly_fig,
 )
 
 st.set_page_config(
-    page_title="Superstore · Logistics Intelligence",
-    page_icon="🚚",
+    page_title="Superstore Logistic | Dashboard",
+    page_icon="📦",
     layout="wide",
-    initial_sidebar_state="auto",
+    initial_sidebar_state="collapsed",
 )
-
 apply_custom_theme()
 
 try:
@@ -43,60 +32,114 @@ if df.empty:
     st.warning("Tabel `logistics_shipments` kosong.")
     st.stop()
 
-# ------------------------------------------------------------------ sidebar
-render_sidebar_header()
+# ==========================================
+# STATE & RESET FILTER
+# ==========================================
+FILTER_KEYS = ["f_years", "f_regions", "f_states", "f_cities", "f_categories"]
+for key in FILTER_KEYS:
+    st.session_state.setdefault(key, [])
 
-render_filter_label("Periode")
-years_available = sorted(df["order_year"].unique().tolist())
-selected_years = st.sidebar.multiselect(
-    "Tahun (Order Year)",
-    options=years_available,
-    default=years_available,
-    placeholder="Pilih tahun",
+
+def reset_filters() -> None:
+    for key in FILTER_KEYS:
+        st.session_state[key] = []
+
+
+# ==========================================
+# APP HEADER
+# ==========================================
+year_min, year_max = int(df["order_year"].min()), int(df["order_year"].max())
+
+st.markdown(
+    f"""
+    <div class="app-shell-header">
+        <div class="brand-wrap">
+            <div class="brand-mark">{SVG_ICONS["logo"]}</div>
+            <div>
+                <h1 class="app-title">Dashboard Logistik Superstore</h1>
+                <div class="app-sub">Lead Time Pengiriman &amp; Distribusi &middot; Periode {year_min}–{year_max}</div>
+            </div>
+        </div>
+        <div class="header-meta">
+            <div class="meta-chip"><span class="live-dot"></span>Supabase PostgreSQL</div>
+            <div class="meta-chip">Kelompok 4 - Visdat</div>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
 )
 
-render_filter_label("Geografi")
-regions_available = sorted(df["region"].unique().tolist())
-selected_regions = st.sidebar.multiselect(
-    "Region",
-    options=regions_available,
-    default=regions_available,
-    placeholder="Pilih region",
-)
+# ==========================================
+# MENU DROPDOWN FILTER DI ATAS KPI CARD
+# ==========================================
+with card_container("filter"):
+    f1, f2, f3, f4, f5, f6 = st.columns(
+        [0.95, 1.05, 1.15, 1.15, 1.1, 0.52],
+        gap="small",
+        vertical_alignment="bottom",
+    )
 
-states_pool = df[df["region"].isin(selected_regions)] if selected_regions else df
-states_available = sorted(states_pool["state"].unique().tolist())
-selected_states = st.sidebar.multiselect(
-    "State",
-    options=states_available,
-    default=[],
-    placeholder="Semua state",
-    help="Kosongkan untuk menampilkan seluruh state pada region terpilih.",
-)
+    years_available = sorted(df["order_year"].unique().tolist())
+    with f1:
+        selected_years = st.multiselect(
+            "Tahun",
+            options=years_available,
+            key="f_years",
+            placeholder="Semua Tahun",
+        )
 
-cities_pool = (
-    states_pool[states_pool["state"].isin(selected_states)]
-    if selected_states
-    else states_pool
-)
-cities_available = sorted(cities_pool["city"].unique().tolist())
-selected_cities = st.sidebar.multiselect(
-    "City",
-    options=cities_available,
-    default=[],
-    placeholder="Semua city",
-    help="Kosongkan untuk menampilkan seluruh city pada cakupan terpilih.",
-)
+    regions_available = sorted(df["region"].unique().tolist())
+    with f2:
+        selected_regions = st.multiselect(
+            "Region",
+            options=regions_available,
+            key="f_regions",
+            placeholder="Semua Region",
+        )
 
-render_filter_label("Produk")
-categories_available = sorted(df["category"].unique().tolist())
-selected_categories = st.sidebar.multiselect(
-    "Category",
-    options=categories_available,
-    default=categories_available,
-    placeholder="Pilih kategori",
-)
+    states_pool = df[df["region"].isin(selected_regions)] if selected_regions else df
+    states_available = sorted(states_pool["state"].unique().tolist())
+    st.session_state["f_states"] = [
+        s for s in st.session_state["f_states"] if s in states_available
+    ]
+    with f3:
+        selected_states = st.multiselect(
+            "State",
+            options=states_available,
+            key="f_states",
+            placeholder="Semua State",
+        )
 
+    cities_pool = (
+        states_pool[states_pool["state"].isin(selected_states)]
+        if selected_states
+        else states_pool
+    )
+    cities_available = sorted(cities_pool["city"].unique().tolist())
+    st.session_state["f_cities"] = [
+        c for c in st.session_state["f_cities"] if c in cities_available
+    ]
+    with f4:
+        selected_cities = st.multiselect(
+            "City",
+            options=cities_available,
+            key="f_cities",
+            placeholder="Semua City",
+        )
+
+    categories_available = sorted(df["category"].unique().tolist())
+    with f5:
+        selected_categories = st.multiselect(
+            "Kategori",
+            options=categories_available,
+            key="f_categories",
+            placeholder="Semua Kategori",
+        )
+
+    with f6:
+        st.button("Reset", on_click=reset_filters, width="stretch")
+
+# Terapkan filter (kosong = tampilkan semua)
 filtered = df.copy()
 if selected_years:
     filtered = filtered[filtered["order_year"].isin(selected_years)]
@@ -109,169 +152,424 @@ if selected_cities:
 if selected_categories:
     filtered = filtered[filtered["category"].isin(selected_categories)]
 
-render_sidebar_meta(
-    total_rows=len(df),
-    filtered_rows=len(filtered),
-    year_min=int(df["order_year"].min()),
-    year_max=int(df["order_year"].max()),
-)
-
-# --------------------------------------------------------------------- hero
-render_hero(
-    total_rows=len(df),
-    year_min=int(df["order_year"].min()),
-    year_max=int(df["order_year"].max()),
-    n_regions=int(df["region"].nunique()),
-    n_categories=int(df["category"].nunique()),
-)
-
 if filtered.empty:
-    st.info(
-        "Tidak ada data pengiriman yang cocok dengan kombinasi filter saat ini. "
-        "Longgarkan salah satu filter di sidebar."
-    )
+    st.info("Tidak ada data pengiriman yang cocok dengan kombinasi filter saat ini. Klik Reset untuk kembali.")
     st.stop()
 
-# ---------------------------------------------------------------------- kpi
-n_rows = len(filtered)
-avg_lead = float(filtered["lead_time_days"].mean())
-median_lead = float(filtered["lead_time_days"].median())
-total_sales = float(filtered["sales"].sum())
-total_profit = float(filtered["profit"].sum())
-margin_pct = (total_profit / total_sales * 100) if total_sales else 0.0
-loss_pct = float((filtered["profit"] < 0).mean() * 100)
-top_mode = filtered["ship_mode"].value_counts().index[0]
-top_mode_share = float(filtered["ship_mode"].value_counts(normalize=True).iloc[0] * 100)
+st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
-with st.container(key="row-kpi"):
-    k1, k2, k3, k4 = st.columns(4, gap="medium")
-    with k1:
-        render_kpi(
-            "clock",
-            "Lead Time",
-            f'{fmt_dec(avg_lead, 2)}<span class="kpi-unit">hari</span>',
-            f"Median {fmt_dec(median_lead, 0)} hari &middot; "
-            f"{fmt_pct(top_mode_share, 0)} {top_mode}",
-        )
-    with k2:
-        render_kpi(
-            "package",
-            "Pengiriman",
-            fmt_int(n_rows),
-            f"{filtered['order_year'].nunique()} tahun &middot; "
-            f"{filtered['region'].nunique()} region &middot; "
-            f"{filtered['category'].nunique()} kategori",
-        )
-    with k3:
-        render_kpi(
-            "dollar",
-            "Sales",
-            fmt_usd(total_sales),
-            f"Rata-rata {fmt_usd(total_sales / n_rows)} per kiriman",
-        )
-    with k4:
-        render_kpi(
-            "trend",
-            "Profit",
-            fmt_usd(total_profit),
-            f"Margin {fmt_pct(margin_pct, 1)} &middot; "
-            f"{fmt_pct(loss_pct, 1)} transaksi rugi",
-        )
+# ==========================================
+# KPI SUMMARY CARDS
+# ==========================================
+avg_lead = filtered["lead_time_days"].mean()
+median_lead = filtered["lead_time_days"].median()
+p90_lead = filtered["lead_time_days"].quantile(0.9)
 
-# ------------------------------------------------------------ executive read
-region_means = filtered.groupby("region")["lead_time_days"].mean().sort_values(ascending=False)
-top_region = region_means.index[0]
-top_region_val = float(region_means.iloc[0])
-high_discount = filtered[filtered["discount"] >= 0.4]
-high_discount_loss = (
-    float((high_discount["profit"] < 0).mean() * 100) if len(high_discount) else 0.0
-)
+total_shipments = len(filtered)
+unique_orders = filtered["order_id"].nunique()
+share_pct = (total_shipments / len(df)) * 100
 
-if len(region_means) >= 2:
-    region_note = (
-        f"{top_region} wilayah paling lambat, selisih hanya "
-        f"{fmt_dec(region_means.max() - region_means.min(), 2)} hari."
+total_sales = filtered["sales"].sum()
+avg_sales = filtered["sales"].mean()
+
+total_profit = filtered["profit"].sum()
+profit_margin = (total_profit / total_sales * 100) if total_sales else 0.0
+
+k1, k2, k3, k4 = st.columns(4, gap="medium")
+with k1:
+    render_kpi_card(
+        label="Rata-rata Lead Time",
+        value=f"{avg_lead:.2f} hari",
+        badge_text=f"Median {median_lead:.0f} hr",
+        sub_text=f"P90 {p90_lead:.0f} hari",
+        icon_key="clock",
+        accent_color=THEME_PALETTE["accent_gold"],
+        badge_type="gold",
+        progress_pct=(avg_lead / 7.0) * 100,
     )
-else:
-    region_note = f"Wilayah terpilih: {top_region}."
+with k2:
+    render_kpi_card(
+        label="Total Pengiriman",
+        value=f"{total_shipments:,}",
+        badge_text=f"{share_pct:.1f}% cakupan",
+        sub_text=f"{unique_orders:,} order unik",
+        icon_key="box",
+        accent_color=THEME_PALETTE["accent_blue"],
+        badge_type="blue",
+        progress_pct=share_pct,
+    )
+with k3:
+    render_kpi_card(
+        label="Total Nilai Kiriman",
+        value=f"${total_sales:,.0f}",
+        badge_text=f"${avg_sales:,.0f} / item",
+        sub_text="Rata-rata transaksi",
+        icon_key="wallet",
+        accent_color=THEME_PALETTE["accent_gold"],
+        badge_type="gold",
+        progress_pct=min(100.0, (total_sales / max(df["sales"].sum(), 1)) * 100),
+    )
+with k4:
+    render_kpi_card(
+        label="Total Profit",
+        value=f"${total_profit:,.0f}",
+        badge_text=f"Margin {profit_margin:.1f}%",
+        sub_text="Terhadap total sales",
+        icon_key="trend",
+        accent_color=THEME_PALETTE["accent_emerald"] if profit_margin >= 0 else THEME_PALETTE["accent_coral"],
+        badge_type="pos" if profit_margin >= 0 else "neg",
+        progress_pct=min(100.0, max(6.0, abs(profit_margin) * 3)),
+    )
 
-read_items = [
-    {
-        "label": "Lead time",
-        "value": f"{fmt_dec(avg_lead, 2)} hari",
-        "note": region_note,
-    },
-    {
-        "label": "Kualitas profit",
-        "value": f"{fmt_pct(loss_pct, 1)} transaksi rugi",
-        "note": f"Margin {fmt_pct(margin_pct, 1)} dari {fmt_usd_compact(total_sales)} sales.",
-    },
-    {
-        "label": "Diskon tinggi",
-        "value": (
-            f"{fmt_pct(high_discount_loss, 1)} merugi"
-            if len(high_discount) >= 20
-            else "Sampel diskon terbatas"
-        ),
-        "note": (
-            f"Dari {fmt_int(len(high_discount))} transaksi berdiskon ≥40%."
-            if len(high_discount)
-            else "Tidak ada transaksi diskon ≥40% pada filter ini."
-        ),
-    },
-]
-render_read_strip(read_items)
+st.markdown("<div style='height: 16px;'></div>", unsafe_allow_html=True)
 
-# ------------------------------------------------------------------- charts
-render_section_head(
-    kicker="Eksplorasi visual",
-    title="Enam tampilan, satu alur baca",
-    note=(
-        "Waktu → wilayah → produk → profitabilitas. "
-        "Semua judul dihitung dari data yang sedang difilter."
-    ),
-)
+# ==========================================
+# NAVIGATION TABS
+# ==========================================
+tab_overview, tab_table = st.tabs(["Ringkasan Analitik", "Peringkat Wilayah & Data"])
 
-with st.container(key="chart-trend"):
-    spec = build_trend(filtered)
-    render_card_head("01", "Dinamika waktu", spec.title, spec.meta)
-    st.plotly_chart(spec.fig, width="stretch", theme=None, config=PLOTLY_CONFIG)
-    render_insight(spec.insight)
+state_abbrev = {
+    "Alabama": "AL", "Arizona": "AZ", "Arkansas": "AR", "California": "CA",
+    "Colorado": "CO", "Connecticut": "CT", "Delaware": "DE", "Florida": "FL",
+    "Georgia": "GA", "Idaho": "ID", "Illinois": "IL", "Indiana": "IN",
+    "Iowa": "IA", "Kansas": "KS", "Kentucky": "KY", "Louisiana": "LA",
+    "Maine": "ME", "Maryland": "MD", "Massachusetts": "MA", "Michigan": "MI",
+    "Minnesota": "MN", "Mississippi": "MS", "Missouri": "MO", "Montana": "MT",
+    "Nebraska": "NE", "Nevada": "NV", "New Hampshire": "NH", "New Jersey": "NJ",
+    "New Mexico": "NM", "New York": "NY", "North Carolina": "NC", "North Dakota": "ND",
+    "Ohio": "OH", "Oklahoma": "OK", "Oregon": "OR", "Pennsylvania": "PA",
+    "Rhode Island": "RI", "South Carolina": "SC", "South Dakota": "SD",
+    "Tennessee": "TN", "Texas": "TX", "Utah": "UT", "Vermont": "VT",
+    "Virginia": "VA", "Washington": "WA", "West Virginia": "WV", "Wisconsin": "WI",
+    "Wyoming": "WY",
+}
 
-with st.container(key="row-map"):
-    col_map, col_heat = st.columns([1.12, 1], gap="medium")
-    with col_map:
-        with st.container(key="chart-map"):
-            spec = build_map(filtered)
-            render_card_head("02", "Sebaran wilayah", spec.title, spec.meta)
-            st.plotly_chart(spec.fig, width="stretch", theme=None, config=PLOTLY_CONFIG)
-            render_insight(spec.insight)
-    with col_heat:
-        with st.container(key="chart-heatmap"):
-            spec = build_heatmap(filtered)
-            render_card_head("03", "Kategori × moda", spec.title, spec.meta)
-            st.plotly_chart(spec.fig, width="stretch", theme=None, config=PLOTLY_CONFIG)
-            render_insight(spec.insight)
+with tab_overview:
+    # ROW 1: CHOROPLETH MAP (58%) + TIME SERIES (42%)
+    r1_l, r1_r = st.columns([1.38, 1], gap="medium")
 
-with st.container(key="row-split"):
-    col_box, col_tree = st.columns(2, gap="medium")
-    with col_box:
-        with st.container(key="chart-box"):
-            spec = build_box(filtered)
-            render_card_head("04", "Sebaran lead time", spec.title, spec.meta)
-            st.plotly_chart(spec.fig, width="stretch", theme=None, config=PLOTLY_CONFIG)
-            render_insight(spec.insight)
-    with col_tree:
-        with st.container(key="chart-treemap"):
-            spec = build_treemap(filtered)
-            render_card_head("05", "Hierarki nilai", spec.title, spec.meta)
-            st.plotly_chart(spec.fig, width="stretch", theme=None, config=PLOTLY_CONFIG)
-            render_insight(spec.insight)
+    with r1_l:
+        with card_container("map"):
+            state_df = filtered.groupby("state", as_index=False).agg(
+                avg_lead_time=("lead_time_days", "mean"),
+                shipments=("row_id", "count"),
+                sales=("sales", "sum"),
+            )
+            state_df["state_code"] = state_df["state"].map(state_abbrev)
+            state_df = state_df.dropna(subset=["state_code"])
 
-with st.container(key="chart-scatter"):
-    spec = build_scatter(filtered)
-    render_card_head("06", "Nilai vs profit", spec.title, spec.meta)
-    st.plotly_chart(spec.fig, width="stretch", theme=None, config=PLOTLY_CONFIG)
-    render_insight(spec.insight)
+            map_pill = ""
+            if len(state_df) >= 1:
+                slowest = state_df.loc[state_df["avg_lead_time"].idxmax()]
+                map_pill = f"Terlama: {slowest['state']} ({slowest['avg_lead_time']:.1f} hr)"
 
-render_footer(len(df))
+            render_card_header(
+                "Sebaran Rata-rata Lead Time Antar Negara Bagian",
+                "Pemetaan durasi kirim per wilayah untuk prioritas evaluasi rute",
+                pill=map_pill,
+            )
+
+            fig_map = px.choropleth(
+                state_df,
+                locations="state_code",
+                locationmode="USA-states",
+                color="avg_lead_time",
+                scope="usa",
+                hover_name="state",
+                hover_data={"avg_lead_time": ":.2f", "shipments": ":,", "sales": ":,.0f"},
+                color_continuous_scale=THEME_PALETTE["sequential_scale"],
+                labels={"avg_lead_time": "Hari"},
+            )
+            fig_map.update_traces(marker_line_color=THEME_PALETTE["bg_card"], marker_line_width=0.9)
+            fig_map.update_coloraxes(
+                colorbar=dict(
+                    thickness=9,
+                    len=0.72,
+                    title=dict(text="Hari", font=dict(size=10.5, color=THEME_PALETTE["text_muted"])),
+                    tickfont=dict(size=10, color=THEME_PALETTE["text_soft"]),
+                )
+            )
+            style_plotly_fig(fig_map, height=340, is_geo=True, show_legend=False)
+            st.plotly_chart(fig_map, width="stretch", config=PLOTLY_CONFIG, theme=None)
+            render_card_note(
+                "Gradasi dari krem ke terakota menyoroti negara bagian dengan rata-rata waktu tunggu paling tinggi."
+            )
+
+    with r1_r:
+        with card_container("ts"):
+            render_card_header(
+                "Tren Lead Time per Moda Lintas Tahun",
+                "Konsistensi SLA tiap tingkat layanan pengiriman",
+            )
+            ts_df = filtered.groupby(["order_year", "ship_mode"], as_index=False).agg(
+                avg_lead_time=("lead_time_days", "mean"),
+                shipments=("row_id", "count"),
+            )
+            fig_ts = px.line(
+                ts_df,
+                x="order_year",
+                y="avg_lead_time",
+                color="ship_mode",
+                markers=True,
+                line_shape="spline",
+                color_discrete_sequence=THEME_PALETTE["discrete_colors"],
+                hover_data={"shipments": ":,", "avg_lead_time": ":.2f"},
+            )
+            fig_ts.update_traces(
+                line=dict(width=2.6, smoothing=0.8),
+                marker=dict(size=7.5, line=dict(width=1.8, color=THEME_PALETTE["bg_card"])),
+            )
+            fig_ts.update_xaxes(dtick=1, tickformat="d")
+            style_plotly_fig(
+                fig_ts,
+                xaxis_title="Tahun",
+                yaxis_title="Rata-rata Lead Time (Hari)",
+                height=340,
+            )
+            st.plotly_chart(fig_ts, width="stretch", config=PLOTLY_CONFIG, theme=None)
+            render_card_note(
+                "Standard Class bertahan di ~5 hari dan Same Day mendekati 0 hari secara konsisten di seluruh tahun."
+            )
+
+    st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
+
+    # ROW 2: GROUPED BAR (42%) + TREEMAP (58%)
+    r2_l, r2_r = st.columns([1, 1.38], gap="medium")
+
+    with r2_l:
+        with card_container("bar"):
+            render_card_header(
+                "Lead Time per Kategori & Moda",
+                "Perbandingan durasi kirim antar lini produk",
+            )
+            cat_mode_df = filtered.groupby(["category", "ship_mode"], as_index=False).agg(
+                avg_lead_time=("lead_time_days", "mean"),
+                shipments=("row_id", "count"),
+            )
+            fig_bar = px.bar(
+                cat_mode_df,
+                x="category",
+                y="avg_lead_time",
+                color="ship_mode",
+                barmode="group",
+                color_discrete_sequence=THEME_PALETTE["discrete_colors"],
+                hover_data={"shipments": ":,", "avg_lead_time": ":.2f"},
+            )
+            fig_bar.update_traces(marker_line_width=0, marker_cornerradius=6)
+            fig_bar.update_layout(bargap=0.24, bargroupgap=0.10)
+            style_plotly_fig(
+                fig_bar,
+                xaxis_title="Kategori Produk",
+                yaxis_title="Rata-rata Lead Time (Hari)",
+                height=325,
+            )
+            st.plotly_chart(fig_bar, width="stretch", config=PLOTLY_CONFIG, theme=None)
+            render_card_note(
+                "Selisih waktu tunggu jauh lebih dipengaruhi moda layanan ketimbang jenis barang yang dikirim."
+            )
+
+    with r2_r:
+        with card_container("tree"):
+            render_card_header(
+                "Hierarki Nilai Kiriman (Sales) & Lead Time",
+                "Proporsi kontribusi sales per Region, State, dan Kategori",
+            )
+            tree_df = filtered.groupby(["region", "state", "category"], as_index=False).agg(
+                sales=("sales", "sum"),
+                avg_lead_time=("lead_time_days", "mean"),
+            )
+            fig_tree = px.treemap(
+                tree_df,
+                path=["region", "state", "category"],
+                values="sales",
+                color="avg_lead_time",
+                color_continuous_scale=THEME_PALETTE["sequential_scale"],
+                hover_data={"sales": ":,.0f", "avg_lead_time": ":.2f"},
+                labels={"avg_lead_time": "Hari"},
+            )
+            fig_tree.update_traces(
+                marker=dict(cornerradius=3, line=dict(width=1.3, color=THEME_PALETTE["bg_card"])),
+                tiling=dict(pad=2),
+                root_color="rgba(0,0,0,0)",
+                textfont=dict(color=THEME_PALETTE["text_primary"]),
+            )
+            fig_tree.update_coloraxes(
+                colorbar=dict(
+                    thickness=9,
+                    len=0.75,
+                    title=dict(text="Hari", font=dict(size=10.5, color=THEME_PALETTE["text_muted"])),
+                    tickfont=dict(size=10, color=THEME_PALETTE["text_soft"]),
+                )
+            )
+            style_plotly_fig(fig_tree, height=325, show_legend=False)
+            fig_tree.update_layout(margin=dict(l=2, r=2, t=6, b=2))
+            st.plotly_chart(fig_tree, width="stretch", config=PLOTLY_CONFIG, theme=None)
+            render_card_note(
+                "Luas blok mencerminkan porsi nilai pengiriman (Sales), sementara warna hangat menandai wilayah dengan lead time lebih panjang."
+            )
+
+    st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
+
+    # ROW 3: BOX PLOT (44%) + SCATTER (56%)
+    r3_l, r3_r = st.columns([1, 1.28], gap="medium")
+
+    with r3_l:
+        with card_container("box"):
+            render_card_header(
+                "Sebaran & Outlier Lead Time per Moda",
+                "Median, rentang interkuartil (IQR), dan titik ekstrem",
+            )
+            fig_box = px.box(
+                filtered,
+                x="ship_mode",
+                y="lead_time_days",
+                color="ship_mode",
+                points="outliers",
+                color_discrete_sequence=THEME_PALETTE["discrete_colors"],
+            )
+            fig_box.update_traces(marker=dict(size=5, opacity=0.65), line=dict(width=1.7))
+            style_plotly_fig(
+                fig_box,
+                xaxis_title="Moda Pengiriman",
+                yaxis_title="Lead Time (Hari)",
+                height=315,
+                show_legend=False,
+            )
+            st.plotly_chart(fig_box, width="stretch", config=PLOTLY_CONFIG, theme=None)
+            render_card_note(
+                "Sebaran durasi terpisah tegas antar moda layanan dengan pola outlier yang terkendali."
+            )
+
+    with r3_r:
+        with card_container("scatter"):
+            loss_orders = int((filtered["profit"] < 0).sum())
+            render_card_header(
+                "Hubungan Nilai Kiriman (Sales) & Profitabilitas",
+                "Deteksi transaksi bernilai tinggi dengan profit negatif",
+                pill=f"{loss_orders:,} transaksi rugi",
+            )
+            fig_scatter = px.scatter(
+                filtered,
+                x="sales",
+                y="profit",
+                color="category",
+                size="quantity",
+                opacity=0.72,
+                hover_data=["city", "state", "ship_mode", "lead_time_days"],
+                color_discrete_sequence=THEME_PALETTE["discrete_colors"],
+            )
+            fig_scatter.update_traces(marker=dict(line=dict(width=0.6, color=THEME_PALETTE["bg_card"])))
+            fig_scatter.add_hline(
+                y=0,
+                line_dash="dot",
+                line_color=THEME_PALETTE["accent_coral"],
+                line_width=1.2,
+                annotation_text="Batas Profit 0",
+                annotation_position="bottom right",
+                annotation_font=dict(size=10, color=THEME_PALETTE["text_muted"]),
+            )
+            style_plotly_fig(
+                fig_scatter,
+                xaxis_title="Nilai Kiriman / Sales ($)",
+                yaxis_title="Profit ($)",
+                height=315,
+            )
+            st.plotly_chart(fig_scatter, width="stretch", config=PLOTLY_CONFIG, theme=None)
+            render_card_note(
+                "Sejumlah kiriman bernilai besar berada di bawah garis profit nol—indikasi perlunya evaluasi struktur diskon dan biaya distribusi."
+            )
+
+with tab_table:
+    t_l, t_r = st.columns([1.2, 1], gap="medium")
+
+    with t_l:
+        with card_container("tbl_state"):
+            render_card_header(
+                "Peringkat Lead Time per State",
+                "Diurutkan dari rata-rata durasi kirim terlama",
+            )
+            state_tbl = (
+                filtered.groupby(["region", "state"], as_index=False)
+                .agg(
+                    shipments=("row_id", "count"),
+                    avg_lead=("lead_time_days", "mean"),
+                    sales=("sales", "sum"),
+                    profit=("profit", "sum"),
+                )
+                .sort_values("avg_lead", ascending=False)
+            )
+            st.dataframe(
+                state_tbl,
+                width="stretch",
+                hide_index=True,
+                height=440,
+                column_config={
+                    "region": st.column_config.TextColumn("Region"),
+                    "state": st.column_config.TextColumn("State"),
+                    "shipments": st.column_config.NumberColumn("Kiriman", format="%d"),
+                    "avg_lead": st.column_config.ProgressColumn(
+                        "Avg Lead Time (Hari)",
+                        format="%.2f hr",
+                        min_value=0,
+                        max_value=7,
+                    ),
+                    "sales": st.column_config.NumberColumn("Sales", format="$%,.0f"),
+                    "profit": st.column_config.NumberColumn("Profit", format="$%,.0f"),
+                },
+            )
+
+    with t_r:
+        with card_container("tbl_mode"):
+            render_card_header(
+                "Ringkasan SLA per Moda Pengiriman",
+                "Perbandingan rata-rata, median, dan kontribusi finansial",
+            )
+            mode_tbl = (
+                filtered.groupby("ship_mode", as_index=False)
+                .agg(
+                    shipments=("row_id", "count"),
+                    avg_lead=("lead_time_days", "mean"),
+                    median_lead=("lead_time_days", "median"),
+                    sales=("sales", "sum"),
+                    profit=("profit", "sum"),
+                )
+                .sort_values("avg_lead")
+            )
+            st.dataframe(
+                mode_tbl,
+                width="stretch",
+                hide_index=True,
+                height=190,
+                column_config={
+                    "ship_mode": st.column_config.TextColumn("Moda"),
+                    "shipments": st.column_config.NumberColumn("Kiriman", format="%d"),
+                    "avg_lead": st.column_config.NumberColumn("Avg (Hr)", format="%.2f"),
+                    "median_lead": st.column_config.NumberColumn("Median", format="%.0f"),
+                    "sales": st.column_config.NumberColumn("Sales", format="$%,.0f"),
+                    "profit": st.column_config.NumberColumn("Profit", format="$%,.0f"),
+                },
+            )
+
+            st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
+            render_card_header(
+                "Sampel Pengiriman Terbaru",
+                "15 catatan terakhir sesuai cakupan filter",
+            )
+            sample_cols = ["order_date", "ship_mode", "state", "category", "lead_time_days", "sales", "profit"]
+            sample_df = filtered[sample_cols].sort_values("order_date", ascending=False).head(15).copy()
+            sample_df["order_date"] = sample_df["order_date"].dt.strftime("%Y-%m-%d")
+            st.dataframe(
+                sample_df,
+                width="stretch",
+                hide_index=True,
+                height=215,
+                column_config={
+                    "order_date": "Tanggal",
+                    "ship_mode": "Moda",
+                    "state": "State",
+                    "category": "Kategori",
+                    "lead_time_days": st.column_config.NumberColumn("Lead (Hr)", format="%d"),
+                    "sales": st.column_config.NumberColumn("Sales", format="$%,.0f"),
+                    "profit": st.column_config.NumberColumn("Profit", format="$%,.0f"),
+                },
+            )
